@@ -62,6 +62,9 @@ public class PlayerController : MonoBehaviour
         // 5) Mover
         Vector3 velocity = move * moveSpeed + Vector3.up * verticalVelocity;
         controller.Move(velocity * Time.deltaTime);
+        // Bateu a cabeça no teto: começa a cair na hora
+        if ((controller.collisionFlags & CollisionFlags.Above) != 0 && verticalVelocity > 0f)
+            verticalVelocity = 0f;
 
         // 6) Animação
         if (animator != null)
