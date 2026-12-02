@@ -15,7 +15,11 @@ public class GameManager : MonoBehaviour
     [Header("Referências")]
     public PlayerController player;
     public ExitDoor exitDoor;
+    public UIManager ui;
     public AudioSource collectSound;   // fica aqui porque a célula é desativada ao ser coletada
+
+    [Header("Derrota")]
+    public float loseScreenDelay = 2f;   // tempo para a animação de morte tocar antes da tela
 
     [Header("Cenas")]
     public string menuSceneName = "Menu";
@@ -31,16 +35,14 @@ public class GameManager : MonoBehaviour
         IsGameOver = false;
     }
 
+    void Start()
+    {
+        if (ui != null) ui.UpdateCells(CellsCollected, totalCells);   // HUD começa em 0/3
+    }
+
     void OnDestroy()
     {
         if (Instance == this) Instance = null;
-    }
-
-    void Update()
-    {
-        // TESTE: enquanto a UI não existe, aperte R para reiniciar após vitória/derrota.
-        if (IsGameOver && Input.GetKeyDown(KeyCode.R))
-            Restart();
     }
 
     // Chamado pela EnergyCell quando o jogador a coleta.
@@ -50,8 +52,7 @@ public class GameManager : MonoBehaviour
 
         CellsCollected++;
         if (collectSound != null) collectSound.Play();
-        Debug.Log("Células: " + CellsCollected + "/" + totalCells);
-        // PESSOA 4: atualizar o HUD aqui, ex.: ui.UpdateCells(CellsCollected, totalCells);
+        if (ui != null) ui.UpdateCells(CellsCollected, totalCells);
 
         if (CellsCollected >= totalCells && exitDoor != null)
         {
@@ -66,8 +67,7 @@ public class GameManager : MonoBehaviour
         if (CellsCollected < totalCells) return;   // só vence com todas as células
 
         EndGame();
-        Debug.Log("VITÓRIA!");
-        // PESSOA 4: mostrar tela de vitória, ex.: ui.ShowWin();
+        if (ui != null) ui.ShowWin();
     }
 
     // Chamado pelo PlayerHealth quando a vida chega a 0.
@@ -76,8 +76,15 @@ public class GameManager : MonoBehaviour
         if (IsGameOver) return;
 
         EndGame();
-        Debug.Log("DERROTA!");
-        // PESSOA 4: mostrar tela de derrota, ex.: ui.ShowLose();
+        if (player != null) player.PlayDeath();
+
+        // Espera a animação de morte antes de mostrar a tela de derrota
+        Invoke(nameof(ShowLoseScreen), loseScreenDelay);
+    }
+
+    void ShowLoseScreen()
+    {
+        if (ui != null) ui.ShowLose();
     }
 
     void EndGame()
