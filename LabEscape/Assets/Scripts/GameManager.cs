@@ -1,20 +1,29 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Controla o estado da partida: células coletadas, vitória, derrota e reinício.
-// Existe um GameManager por cena de fase. NÃO usa DontDestroyOnLoad:
-// ao recarregar a cena, tudo é criado de novo e volta ao estado inicial.
+// Controla o estado da partida: salas, células coletadas, vitória, derrota e reinício.
+// Cada sala tem sua própria meta de células e sua própria porta.
+// Ao entrar na sala seguinte, a contagem de células recomeça do zero.
+// NÃO usa DontDestroyOnLoad: ao recarregar a cena, tudo volta ao estado inicial.
 public class GameManager : MonoBehaviour
 {
+    // Dados de uma sala, editáveis no Inspector
+    [System.Serializable]
+    public class Room
+    {
+        public string name = "Sala";
+        public int cellsRequired = 2;   // células necessárias nesta sala
+        public ExitDoor door;           // porta que abre ao completar esta sala
+    }
+
     // Acesso global: GameManager.Instance.CollectCell(), etc.
     public static GameManager Instance { get; private set; }
 
-    [Header("Regras")]
-    public int totalCells = 3;
+    [Header("Salas (em ordem: Sala 1, Sala 2...)")]
+    public Room[] rooms;
 
     [Header("Referências")]
     public PlayerController player;
-    public ExitDoor exitDoor;
     public UIManager ui;
     public AudioSource collectSound;   // fica aqui porque a célula é desativada ao ser coletada
 
@@ -24,20 +33,25 @@ public class GameManager : MonoBehaviour
     [Header("Cenas")]
     public string menuSceneName = "Menu";
 
+    public int CurrentRoom { get; private set; }
     public int CellsCollected { get; private set; }
     public bool IsGameOver { get; private set; }
+
+    // Meta de células da sala atual
+    int CellsRequired => rooms[CurrentRoom].cellsRequired;
 
     void Awake()
     {
         Instance = this;
         Time.timeScale = 1f;      // garante que o tempo volte ao normal após reiniciar
+        CurrentRoom = 0;
         CellsCollected = 0;
         IsGameOver = false;
     }
 
     void Start()
     {
-        if (ui != null) ui.UpdateCells(CellsCollected, totalCells);   // HUD começa em 0/3
+        UpdateHUD();   // HUD começa em 0/meta da Sala 1
     }
 
     void OnDestroy()
@@ -52,19 +66,33 @@ public class GameManager : MonoBehaviour
 
         CellsCollected++;
         if (collectSound != null) collectSound.Play();
-        if (ui != null) ui.UpdateCells(CellsCollected, totalCells);
+        UpdateHUD();
 
-        if (CellsCollected >= totalCells && exitDoor != null)
+        // Completou a sala atual: abre a porta dela
+        if (CellsCollected >= CellsRequired && rooms[CurrentRoom].door != null)
         {
-            exitDoor.Open();
+            rooms[CurrentRoom].door.Open();
         }
+    }
+
+    // Chamado pelo RoomEntry quando o jogador passa pela porta e entra na sala seguinte.
+    public void EnterRoom(int roomIndex)
+    {
+        if (IsGameOver) return;
+        if (roomIndex <= CurrentRoom) return;       // só avança: voltar não reseta a contagem
+        if (roomIndex >= rooms.Length) return;      // índice inválido
+
+        CurrentRoom = roomIndex;
+        CellsCollected = 0;                         // contagem recomeça na sala nova
+        UpdateHUD();
     }
 
     // Chamado pela ExitZone quando o jogador entra na saída.
     public void Win()
     {
         if (IsGameOver) return;
-        if (CellsCollected < totalCells) return;   // só vence com todas as células
+        if (CurrentRoom != rooms.Length - 1) return;   // precisa estar na última sala
+        if (CellsCollected < CellsRequired) return;    // e ter coletado as células dela
 
         EndGame();
         if (ui != null) ui.ShowWin();
@@ -91,6 +119,11 @@ public class GameManager : MonoBehaviour
     {
         IsGameOver = true;
         if (player != null) player.SetCanMove(false);
+    }
+
+    void UpdateHUD()
+    {
+        if (ui != null) ui.UpdateCells(CellsCollected, CellsRequired);
     }
 
     // Botão "Tentar de novo": recarrega a fase atual.
