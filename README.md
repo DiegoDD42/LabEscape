@@ -1,4 +1,4 @@
-# Fuga do Laboratório
+# Lab Escape
 
 Jogo 3D de ação e quebra-cabeça em terceira pessoa, desenvolvido em **Unity + C#** para a disciplina **Projeto de Jogos Digitais II**.
 
